@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- 컬러 토큰 ---------- */
+:root {
+  --rose-quartz: #F7CAC9;   /* 포인트 · 선택 상태 배경 */
+  --deep-rose: #D98E94;     /* 버튼 · 활성 아이콘 · 스위치 ON */
+  --bg: #FDF0F0;            /* 페이지 배경 (소프트 로즈) */
+  --card: #FFFFFF;
+  --ink: #3A2E30;
+  --ink-2: #8C7A7D;
+  --hairline: #F0DFE0;
+  --fill: #F4E4E4;          /* 꺼진 스위치, 세그먼트 바탕 */
+  --danger: #C2555E;
+  --stamp-a: #E7A3A8;       /* 하트 도장 */
+  --stamp-b: #C9767E;
+  --stamp-text: #4A2A2E;   /* 도장 위 날짜 숫자 */
+  --bar: rgba(253, 240, 240, 0.78);
+  --scrim: rgba(58, 46, 48, 0.32);
+  --knob: #FFFFFF;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rose-quartz: #5A4244;
+    --deep-rose: #B88488;
+    --bg: #1C1718;
+    --card: #272122;
+    --ink: #F2E6E7;
+    --ink-2: #A8979A;
+    --hairline: #3A3132;
+    --fill: #362C2D;
+    --danger: #D9777F;
+    --stamp-a: #C08A8E;
+    --stamp-b: #9E6A70;
+    --stamp-text: #221617;
+    --bar: rgba(28, 23, 24, 0.78);
+    --scrim: rgba(0, 0, 0, 0.5);
+    --knob: #F2E6E7;
+    color-scheme: dark;
+  }
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: theme('fontFamily.sans');
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+:focus-visible { outline: 2px solid var(--deep-rose); outline-offset: 2px; border-radius: 8px; }
+textarea, input { font: inherit; color: inherit; }
+button { -webkit-touch-callout: none; }
+
+@layer components {
+  /* 인셋 그룹 리스트 */
+  .group-card { @apply bg-card rounded-group overflow-hidden; }
+  .group-row { @apply relative flex items-center gap-3 px-4 min-h-[44px]; }
+  .group-row + .group-row::before {
+    content: ''; position: absolute; top: 0; left: 16px; right: 0;
+    border-top: 0.5px solid var(--hairline);
+  }
+  .section-label { @apply text-[13px] text-ink-2 px-4 pt-6 pb-1.5 tracking-[0.02em]; }
+  .field { @apply w-full bg-transparent border-0 resize-none outline-none text-[16px] leading-[1.5] py-[11px] placeholder:text-ink-2; }
+  .field::placeholder { opacity: .75; }
+  .field:focus-visible { outline: none; }
+  .btn-text { @apply shrink-0 whitespace-nowrap min-h-[44px] px-2 text-deep-rose text-[16px] transition-opacity duration-200 active:opacity-50 disabled:opacity-40; }
+  .btn-primary { @apply min-h-[50px] w-full rounded-[12px] bg-deep-rose text-white text-[17px] font-semibold transition-opacity duration-200 active:opacity-70 disabled:opacity-50; }
+  .icon-btn { @apply inline-grid place-items-center w-11 h-11 rounded-xl text-deep-rose transition-opacity duration-200 active:opacity-50 disabled:text-hairline; }
+}
+
+.hairline-b { border-bottom: 0.5px solid var(--hairline); }
+.hairline-t { border-top: 0.5px solid var(--hairline); }
+.blur-bar { background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.px-safe { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* 하트 도장 "꾹" */
+@keyframes stamp-press {
+  0% { transform: rotate(var(--tilt, 0deg)) scale(1.4); opacity: 0.35; }
+  100% { transform: rotate(var(--tilt, 0deg)) scale(1); opacity: 1; }
+}
+.stamp { transform: rotate(var(--tilt, 0deg)); }
+.stamp-press { animation: stamp-press 220ms cubic-bezier(.2, .9, .3, 1.2) both; }
+
+@keyframes toast-in { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.anim-toast { animation: toast-in 220ms ease-out both; }
+.anim-fade { animation: fade-in 200ms ease-out both; }
+.anim-sheet { animation: sheet-up 240ms cubic-bezier(.2, .8, .2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-press, .anim-toast, .anim-fade, .anim-sheet { animation: none; }
+  *, *::before, *::after { transition-duration: 0ms !important; }
+}
