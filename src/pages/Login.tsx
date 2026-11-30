@@ -2,6 +2,18 @@ import { useState, type FormEvent } from 'react'
 import { HeartStamp } from '../components/HeartStamp'
 import { normalizeUsername, signIn, validateUsername } from '../lib/auth'
 
+/** 원인별로 알기 쉬운 안내 (괄호 안의 원문은 문제를 찾을 때 도움이 됨) */
+function describeError(error: { message: string; status?: number; code?: string }) {
+  const m = error.message || ''
+  if (/invalid login credentials/i.test(m)) return '아이디 또는 비밀번호가 맞지 않아요'
+  if (/email not confirmed/i.test(m)) return '계정 확인이 안 됐어요. Supabase에서 사용자를 Auto Confirm으로 만들었는지 확인해 주세요'
+  if (/api key|apikey|jwt/i.test(m) || error.status === 401)
+    return `앱 설정(Supabase 키)이 맞지 않아요. Vercel 환경변수를 확인해 주세요 (${m})`
+  if (/fetch|network|load failed/i.test(m) || error.status === 0)
+    return '서버에 연결하지 못했어요. 인터넷 연결이나 Vercel의 Supabase 주소를 확인해 주세요'
+  return `로그인하지 못했어요 (${error.status ?? ''} ${m})`.replace('( ', '(')
+}
+
 export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -17,16 +29,11 @@ export default function Login() {
     setError(null)
     const { error } = await signIn(username, password)
     setBusy(false)
-    if (error) {
-      setError(
-        /invalid login credentials/i.test(error.message)
-          ? '아이디 또는 비밀번호가 맞지 않아요'
-          : '로그인하지 못했어요. 잠시 후 다시 시도해 주세요',
-      )
-    }
+    if (error) setError(describeError(error))
   }
 
   const idError = username && validateUsername(username)
+
 
   return (
     <div className="min-h-[100dvh] flex flex-col justify-center pt-safe pb-safe px-safe">
@@ -43,7 +50,8 @@ export default function Login() {
             <input
               className="field"
               value={username}
-              onChange={(e) => setUsername(normalizeUsername(e.target.value))}
+              onChange={(e) => setUsername(e.target.value.toLowerCase())}
+              onBlur={() => setUsername(normalizeUsername(username))}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

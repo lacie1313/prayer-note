@@ -4,7 +4,8 @@ export const USERNAME_RE = /^[a-z0-9_]+$/
 const DOMAIN = '@prayer.local'
 
 export function normalizeUsername(raw: string) {
-  return raw.trim().toLowerCase()
+  // "@prayer.local"까지 입력해도 아이디만 남김
+  return raw.trim().toLowerCase().replace(/@prayer\.local$/, '')
 }
 
 export function validateUsername(raw: string): string | null {
