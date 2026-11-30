@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// 복사할 때 따라오기 쉬운 "/rest/v1/" 같은 경로와 공백·끝 슬래시는 떼어 냄
+// 예: "https://abc.supabase.co/rest/v1/" → "https://abc.supabase.co"
+const rawUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
+const url = rawUrl?.replace(/\/+$/, '').replace(/\/(rest|auth)\/v1$/, '')
+const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
 
 export const isConfigured = Boolean(url && anonKey)
 
