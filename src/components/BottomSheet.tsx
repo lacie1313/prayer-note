@@ -13,11 +13,17 @@ interface Props {
 /** iOS 스타일 하단 시트 */
 export function BottomSheet({ open, title, onClose, action, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
+  // onClose는 렌더마다 새 함수가 될 수 있으므로 ref로 보관.
+  // (의존성에 넣으면 글자를 칠 때마다 아래 effect가 다시 돌면서
+  //  첫 입력칸으로 포커스를 옮겨 한글 조합이 깨지고 다른 칸에 입력이 안 됨)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
 
+  // 시트가 "열릴 때" 한 번만 실행
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('textarea, input')?.focus())
@@ -26,7 +32,7 @@ export function BottomSheet({ open, title, onClose, action, children }: Props) {
       document.body.style.overflow = ''
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return createPortal(
