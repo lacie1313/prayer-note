@@ -12,6 +12,7 @@ cleanup() { "${RUN_AS[@]}" "$PGBIN/pg_ctl" -D "$TMP/data" stop -m fast >/dev/nul
 trap cleanup EXIT
 "${RUN_AS[@]}" "$PGBIN/initdb" -D "$TMP/data" -U postgres -A trust --locale=C.UTF-8 >/dev/null
 "${RUN_AS[@]}" "$PGBIN/pg_ctl" -D "$TMP/data" -o "-p $PORT -k $TMP -c listen_addresses=''" -l "$TMP/log" start -w >/dev/null
+export PGOPTIONS="-c client_min_messages=warning"
 PSQL=("${RUN_AS[@]}" psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORT" -U postgres -d postgres)
-cat "$HERE/auth_mock.sql" "$HERE/../migrations/0001_init.sql" | "${PSQL[@]}" >/dev/null
+cat "$HERE/auth_mock.sql" "$HERE"/../migrations/*.sql | "${PSQL[@]}" >/dev/null
 "${PSQL[@]}" -f - < "$HERE/rls_test.sql" 2>&1 | sed -e "/^$/d" -e 's/^psql:[^ ]* NOTICE:  //' -e 's/^NOTICE:  //'

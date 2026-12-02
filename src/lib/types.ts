@@ -10,6 +10,8 @@ export interface DayEntry {
   user_id: string
   date: string
   gratitude: string[]
+  /** gratitude 중 친구에게 공개한 항목의 위치(0부터) */
+  gratitude_shared?: number[]
   petitions: string
   habits: string[]
   reflection: string
@@ -36,6 +38,14 @@ export interface SharedReflection {
 }
 
 export type ReactionTarget = 'intercession' | 'reflection'
+
+export interface SharedGratitude {
+  id: string
+  user_id: string
+  date: string
+  items: string[]
+  updated_at: string
+}
 
 export interface Reaction {
   id: string

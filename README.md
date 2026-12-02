@@ -2,7 +2,7 @@
 
 나와 친구 둘이 매일 쓰는 모바일 우선 기도 기록 웹앱입니다.
 감사할 점들, 오늘의 기도제목, 신앙 습관, 오늘의 느낀점을 기록하고
-**중보기도 제목과 느낀점 중 내가 공개를 켠 것만** 친구에게 보입니다. 나머지는 모두 나만 봅니다.
+**중보기도 제목, 감사할 점, 느낀점 중 내가 공개를 켠 것만** 친구에게 보입니다. 나머지는 모두 나만 봅니다.
 
 - Vite + React + TypeScript + Tailwind CSS
 - Supabase (아이디/비밀번호 로그인, Postgres, Row Level Security)
@@ -14,9 +14,12 @@
 
 1. <https://supabase.com> 에서 **New project**를 만듭니다. (Region은 `Northeast Asia (Seoul)` 추천)
 2. 프로젝트가 준비되면 왼쪽 메뉴 **SQL Editor** → **New query**를 엽니다.
-3. 이 저장소의 `supabase/migrations/0001_init.sql` 내용을 **전부** 붙여넣고 **Run**을 누릅니다.
-   - 테이블 5개(profiles, day_entries, intercessions, reactions, habit_settings),
-     RLS 정책, 친구용 공개 느낀점 VIEW(`shared_reflections`), 권한 설정이 한 번에 만들어집니다.
+3. 이 저장소의 `supabase/migrations/` 폴더에 있는 SQL 파일을 **번호 순서대로** 하나씩 실행합니다.
+   각 파일 내용을 **전부** 붙여넣고 **Run**을 누릅니다.
+   - `0001_init.sql`: 테이블 5개(profiles, day_entries, intercessions, reactions, habit_settings),
+     RLS 정책, 친구용 공개 느낀점 VIEW(`shared_reflections`), 권한 설정
+   - `0002_shared_gratitude.sql`: 감사할 점을 항목별로 골라 공개하는 기능(`gratitude_shared` 칸, `shared_gratitude` VIEW)
+   - 나중에 새 번호 파일이 추가되면 그 파일만 추가로 실행하면 됩니다.
 
 ## 2. 신규 가입 막기
 
@@ -120,7 +123,7 @@ where email = '아이디@prayer.local';
 | 테이블 | 내용 | 친구가 볼 수 있는 것 |
 |---|---|---|
 | `profiles` | 아이디, 표시 이름, `partner_id` | 서로 연결된 친구의 아이디·이름만 |
-| `day_entries` | 날짜별 1건: `gratitude`(문자열 배열), `petitions`(긴 글), `habits`(체크한 습관 이름 배열), `reflection`, `reflection_shared` | **테이블 직접 조회 불가.** `reflection_shared = true`인 날의 **느낀점만** `shared_reflections` VIEW로 |
+| `day_entries` | 날짜별 1건: `gratitude`(문자열 배열), `gratitude_shared`(공개할 감사의 위치 배열), `petitions`(긴 글), `habits`(체크한 습관 이름 배열), `reflection`, `reflection_shared` | **테이블 직접 조회 불가.** 공개로 고른 **감사 문장만** `shared_gratitude` VIEW로, `reflection_shared = true`인 날의 **느낀점만** `shared_reflections` VIEW로 |
 | `intercessions` | 대상, 내용, `is_shared`(기본 false) | `is_shared = true`인 행만 읽기. 수정·삭제 불가 |
 | `reactions` | 아멘(중보기도)·하트(느낀점) | 내 항목에 달린 친구 반응 수. 친구의 **공개 항목에만** 달 수 있음 |
 | `habit_settings` | 내 습관 목록 | 볼 수 없음 |
@@ -128,15 +131,16 @@ where email = '아이디@prayer.local';
 - 모든 권한은 화면이 아니라 **RLS 정책 + 컬럼 권한 + VIEW**로 강제됩니다.
 - 공개를 끄면 정책 조건에서 바로 빠지므로 친구 화면에서 즉시 사라집니다(친구 앱은 화면에 돌아올 때마다 새로 불러옴).
 - `shared_reflections` VIEW에는 `id, user_id, date, reflection, updated_at` 다섯 컬럼만 있습니다.
-  감사·기도제목·습관 컬럼은 VIEW에 존재하지 않으므로 어떤 방법으로도 친구에게 노출되지 않습니다.
-- Supabase 대시보드의 Security Advisor가 이 VIEW에 **"Security Definer View"** 경고를 띄울 수 있습니다.
+- `shared_gratitude` VIEW에는 `id, user_id, date, items, updated_at`만 있고, `items`에는 공개로 고른 감사 문장만 들어갑니다.
+- 두 VIEW 모두 기도제목·습관·비공개 감사 컬럼이 존재하지 않으므로 어떤 방법으로도 친구에게 노출되지 않습니다.
+- Supabase 대시보드의 Security Advisor가 이 VIEW에 **"Security Definer View"** 경고를 띄울 수 있습니다(두 VIEW 모두).
   VIEW가 원본 테이블의 RLS(본인만 조회) 대신 **VIEW 안의 WHERE 조건**(공개된 느낀점 + 나 또는 서로 연결된 친구)으로
   행을 거르도록 의도적으로 만든 것이며, 로그인하지 않은 사용자(anon)는 VIEW 권한 자체가 없습니다.
 - 설정 → **내 기록 내보내기**로 내 모든 기록을 JSON 파일로 받을 수 있습니다.
 
 ### RLS 테스트
 
-Postgres 16이 설치된 환경에서 임시 DB를 띄워 마이그레이션과 58개 시나리오를 검증합니다.
+Postgres 16이 설치된 환경에서 임시 DB를 띄워 마이그레이션과 70개 시나리오를 검증합니다.
 (친구가 내 비공개 중보기도나 일기 컬럼을 읽으려 할 때, 남의 이름으로 반응을 달 때, 공개를 끈 직후 등)
 
 ```bash
@@ -150,6 +154,7 @@ npm run test:rls
 ```
 supabase/
   migrations/0001_init.sql   스키마 · RLS · VIEW · 권한
+  migrations/0002_shared_gratitude.sql  감사 항목별 공개
   seed_partner.sql           두 계정 서로 연결
   tests/                     RLS 시나리오 테스트 (로컬 Postgres + auth 목업)
 src/
@@ -167,6 +172,7 @@ scripts/make-icons.mjs       아이콘 PNG 재생성 (Playwright 필요)
 - **오늘**: 입력 후 0.7초가 지나면 자동 저장됩니다. 그날 처음으로 무언가 기록되면 하트 도장과
   "오늘도 기록했어요 ♡"가 한 번 나타납니다. 미래 날짜로는 이동할 수 없고 지난 날짜는 보충해서 쓸 수 있습니다.
   감사할 점들은 빈 칸을 저장하지 않으며, 기도제목과 느낀점은 글자 수 제한 없이 자유롭게 씁니다.
+  감사할 점은 칸마다 오른쪽의 **나만 / 공개** 버튼으로 친구에게 보여줄 항목을 고를 수 있습니다(기본은 나만).
 - **기록**: 무언가 기록한 날에는 날짜마다 기울기가 정해진 하트 도장이 찍힙니다.
   새로 찍힌 날만 처음 한 번 "꾹" 애니메이션이 나오고, 기기에서 동작 줄이기를 켜 두었다면 애니메이션 없이 보입니다.
   기록이 없는 날은 빈 칸 그대로 둡니다.

@@ -187,6 +187,39 @@ select test.throws('select * from public.profiles',           '7. anon: profiles
 select test.throws('select * from public.reactions',          '7. anon: reactions 거부');
 select test.throws('select * from public.habit_settings',     '7. anon: habit_settings 거부');
 
+-- ---- 9. 감사할 점 일부 공개 (shared_gratitude VIEW) ------------------
+:as_a
+update public.day_entries
+  set gratitude = '["공개 감사 하나", "비밀 감사", "공개 감사 둘"]', gratitude_shared = '[0, 2, 7]'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+:as_b
+select test.ok((select items from public.shared_gratitude where id = 'aaaaaaaa-0000-0000-0000-000000000002') = '["공개 감사 하나", "공개 감사 둘"]'::jsonb,
+               '9. B는 A가 공개로 고른 감사만 봄 (범위 밖 위치는 무시)');
+select test.ok(not exists (select 1 from public.shared_gratitude g, jsonb_array_elements_text(g.items) t where t = '비밀 감사'),
+               '9. 공개하지 않은 감사는 VIEW에 없음');
+select test.ok(not exists (select 1 from public.shared_gratitude where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+               '9. 감사를 하나도 공개하지 않은 날은 VIEW에 없음');
+select test.throws('select gratitude from public.shared_gratitude',  '9. VIEW로 전체 gratitude 조회 불가');
+select test.throws('select reflection from public.shared_gratitude', '9. VIEW로 느낀점 조회 불가');
+select test.throws('select petitions from public.shared_gratitude',  '9. VIEW로 기도제목 조회 불가');
+select test.ok((select count(*) from public.day_entries) = 0, '9. B는 여전히 day_entries 직접 조회 0건');
+:as_a
+update public.day_entries set gratitude_shared = '[]' where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+:as_b
+select test.ok(not exists (select 1 from public.shared_gratitude where user_id = :A), '9. 공개를 모두 끄면 즉시 사라짐');
+:as_c
+reset role;
+update public.day_entries set gratitude_shared = '[0]' where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+:as_c
+select test.ok((select count(*) from public.shared_gratitude) = 0, '9. 외부인 C는 공개 감사도 못 봄');
+:as_anon
+select test.throws('select * from public.shared_gratitude', '9. anon: shared_gratitude 거부');
+:as_a
+select test.throws($$update public.day_entries set gratitude_shared = '["0"]' where id = 'aaaaaaaa-0000-0000-0000-000000000002'$$,
+                   '9. gratitude_shared는 정수 배열만 허용');
+select test.throws($$update public.day_entries set gratitude_shared = '[-1]' where id = 'aaaaaaaa-0000-0000-0000-000000000002'$$,
+                   '9. 음수 위치 거부');
+
 -- ---- 8. 쓰기 제약 -----------------------------------------------------
 :as_a
 select test.throws($$insert into public.day_entries (date) values (current_date + 5)$$, '8. 미래 날짜 기록 거부');

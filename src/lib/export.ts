@@ -4,7 +4,7 @@ import { todayISO } from './date'
 export async function exportMyData(uid: string) {
   const [profile, days, inter, habits, reactions] = await Promise.all([
     supabase.from('profiles').select('username, display_name, created_at').eq('id', uid).single(),
-    supabase.from('day_entries').select('date, gratitude, petitions, habits, reflection, reflection_shared, created_at, updated_at').eq('user_id', uid).order('date'),
+    supabase.from('day_entries').select('date, gratitude, gratitude_shared, petitions, habits, reflection, reflection_shared, created_at, updated_at').eq('user_id', uid).order('date'),
     supabase.from('intercessions').select('target, content, is_shared, created_at, updated_at').eq('user_id', uid).order('created_at'),
     supabase.from('habit_settings').select('name, sort_order').eq('user_id', uid).order('sort_order'),
     supabase.from('reactions').select('target_type, target_id, created_at').eq('user_id', uid),

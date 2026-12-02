@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Heart, MinusCircle, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Heart, Lock, MinusCircle, Plus, Users } from 'lucide-react'
 import { Page } from '../components/Page'
 import { SettingsButton } from '../components/SettingsButton'
 import { AutoTextarea } from '../components/AutoTextarea'
@@ -16,6 +16,8 @@ import { claimToast } from '../lib/stamp'
 
 interface Draft {
   gratitude: string[]
+  /** 칸별 "친구에게 공개" 여부 (gratitude와 같은 길이) */
+  gratitudeShared: boolean[]
   petitions: string
   habits: string[]
   reflection: string
@@ -23,8 +25,8 @@ interface Draft {
 }
 
 const MIN_SLOTS = 3
-const emptyDraft = (): Draft => ({ gratitude: ['', '', ''], petitions: '', habits: [], reflection: '', reflection_shared: false })
-const pad = (arr: string[]) => [...arr, ...Array(Math.max(0, MIN_SLOTS - arr.length)).fill('')]
+const emptyDraft = (): Draft => ({ gratitude: ['', '', ''], gratitudeShared: [false, false, false], petitions: '', habits: [], reflection: '', reflection_shared: false })
+const pad = <T,>(arr: T[], fill: T) => [...arr, ...Array<T>(Math.max(0, MIN_SLOTS - arr.length)).fill(fill)]
 
 export default function Today() {
   const { date: param } = useParams()
@@ -61,14 +63,17 @@ function TodayInner({ date, today }: { date: string; today: string }) {
     let cancel = false
     ;(async () => {
       const [{ data: entry }, { data: habits }] = await Promise.all([
-        supabase.from('day_entries').select('id, gratitude, petitions, habits, reflection, reflection_shared').eq('user_id', uid).eq('date', date).maybeSingle(),
+        supabase.from('day_entries').select('id, gratitude, gratitude_shared, petitions, habits, reflection, reflection_shared').eq('user_id', uid).eq('date', date).maybeSingle(),
         supabase.from('habit_settings').select('id, name, sort_order').eq('user_id', uid).order('sort_order').order('created_at'),
       ])
       if (cancel) return
       setHabitList(habits ?? [])
       if (entry) {
+        const g: string[] = entry.gratitude ?? []
+        const sharedIdx: number[] = entry.gratitude_shared ?? []
         const d: Draft = {
-          gratitude: pad(entry.gratitude ?? []),
+          gratitude: pad(g, ''),
+          gratitudeShared: pad(g.map((_, i) => sharedIdx.includes(i)), false),
           petitions: entry.petitions ?? '',
           habits: entry.habits ?? [],
           reflection: entry.reflection ?? '',
@@ -99,10 +104,13 @@ function TodayInner({ date, today }: { date: string; today: string }) {
     if (!dirty.current) return chain.current
     dirty.current = false
     const d = draftRef.current
+    // 빈 칸은 저장하지 않음. 공개 표시는 저장되는 배열 기준의 위치(0부터)로 변환
+    const kept = d.gratitude.map((text, i) => ({ text, shared: d.gratitudeShared[i] })).filter((x) => x.text.trim() !== '')
     const payload = {
       user_id: uid,
       date,
-      gratitude: d.gratitude.filter((g) => g.trim() !== ''), // 빈 칸은 저장하지 않음
+      gratitude: kept.map((x) => x.text),
+      gratitude_shared: kept.flatMap((x, i) => (x.shared ? [i] : [])),
       petitions: d.petitions,
       habits: d.habits,
       reflection: d.reflection,
@@ -226,22 +234,35 @@ function TodayInner({ date, today }: { date: string; today: string }) {
         {/* 감사할 점들 */}
         <h2 className="section-label">감사할 점들</h2>
         <div className="group-card">
-          {draft.gratitude.map((g, i) => (
-            <div className="group-row" key={i}>
-              <AutoTextarea
-                ref={(el) => (slotRefs.current[i] = el)}
-                value={g}
-                onChange={(v) => update({ gratitude: draft.gratitude.map((x, j) => (j === i ? v : x)) })}
-                placeholder={i === 0 ? '오늘 감사한 일' : '감사한 일'}
-                aria-label={`감사할 점 ${i + 1}`}
-              />
-            </div>
-          ))}
+          {draft.gratitude.map((g, i) => {
+            const shared = draft.gratitudeShared[i] ?? false
+            return (
+              <div className="group-row pr-1" key={i}>
+                <AutoTextarea
+                  ref={(el) => (slotRefs.current[i] = el)}
+                  value={g}
+                  onChange={(v) => update({ gratitude: draft.gratitude.map((x, j) => (j === i ? v : x)) })}
+                  placeholder={i === 0 ? '오늘 감사한 일' : '감사한 일'}
+                  aria-label={`감사할 점 ${i + 1}`}
+                />
+                <button
+                  type="button"
+                  aria-pressed={shared}
+                  aria-label={shared ? `감사할 점 ${i + 1} 친구에게 공개 중, 누르면 나만 보기` : `감사할 점 ${i + 1} 나만 보기, 누르면 친구에게 공개`}
+                  onClick={() => update({ gratitudeShared: draft.gratitude.map((_, j) => (j === i ? !shared : (draft.gratitudeShared[j] ?? false))) })}
+                  className={`self-start mt-[1px] shrink-0 inline-flex items-center gap-1 min-h-[44px] px-2 rounded-xl text-[12px] transition-colors duration-200 ${shared ? 'text-deep-rose' : 'text-ink-2'}`}
+                >
+                  {shared ? <Users size={16} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
+                  <span>{shared ? '공개' : '나만'}</span>
+                </button>
+              </div>
+            )
+          })}
           <div className="group-row">
             <button
               className="btn-text -ml-2 flex items-center gap-1"
               onClick={() => {
-                update({ gratitude: [...draft.gratitude, ''] })
+                update({ gratitude: [...draft.gratitude, ''], gratitudeShared: [...draft.gratitude.map((_, j) => draft.gratitudeShared[j] ?? false), false] })
                 setFocusIdx(draft.gratitude.length)
               }}
             >
@@ -249,6 +270,10 @@ function TodayInner({ date, today }: { date: string; today: string }) {
             </button>
           </div>
         </div>
+
+        <p className="px-4 pt-2 text-[13px] text-ink-2">
+          <Lock size={11} className="inline -mt-0.5" aria-hidden="true" /> 나만을 눌러 <span className="text-deep-rose">공개</span>로 바꾼 감사만 친구에게 보여요
+        </p>
 
         {/* 오늘의 기도제목: 자유 형식 긴 글 */}
         <h2 className="section-label">오늘의 기도제목</h2>
